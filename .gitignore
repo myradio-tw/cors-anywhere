@@ -4,3 +4,7 @@
 
 coverage/
 node_modules/
+
+# Local TLS credentials
+proxy-origin.key
+proxy-origin.pem
