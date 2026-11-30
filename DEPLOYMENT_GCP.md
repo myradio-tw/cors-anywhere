@@ -170,13 +170,37 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     server_name proxy.myradio.com.tw;
 
+    set_real_ip_from 173.245.48.0/20;
+    set_real_ip_from 103.21.244.0/22;
+    set_real_ip_from 103.22.200.0/22;
+    set_real_ip_from 103.31.4.0/22;
+    set_real_ip_from 141.101.64.0/18;
+    set_real_ip_from 108.162.192.0/18;
+    set_real_ip_from 190.93.240.0/20;
+    set_real_ip_from 188.114.96.0/20;
+    set_real_ip_from 197.234.240.0/22;
+    set_real_ip_from 198.41.128.0/17;
+    set_real_ip_from 162.158.0.0/15;
+    set_real_ip_from 104.16.0.0/13;
+    set_real_ip_from 104.24.0.0/14;
+    set_real_ip_from 172.64.0.0/13;
+    set_real_ip_from 131.0.72.0/22;
+    set_real_ip_from 2400:cb00::/32;
+    set_real_ip_from 2606:4700::/32;
+    set_real_ip_from 2803:f800::/32;
+    set_real_ip_from 2405:b500::/32;
+    set_real_ip_from 2405:8100::/32;
+    set_real_ip_from 2a06:98c0::/29;
+    set_real_ip_from 2c0f:f248::/32;
+    real_ip_header CF-Connecting-IP;
+
     location / {
         proxy_pass http://127.0.0.1:8081;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Connection "";
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_buffering off;
         proxy_read_timeout 300s;
@@ -247,3 +271,11 @@ pm2 save
 - [Cloudflare Origin CA 建立與更新](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/)
 - [Cloudflare Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/)
 - [Cloudflare 521](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-521/)
+
+## 只代理 API，串流由瀏覽器直連
+
+2026-12-01 修正 proxy 專用 Nginx：只信任 Cloudflare 官方網段提供的 `CF-Connecting-IP`，由 real-IP 模組還原 `$remote_addr`，再以單一 `$remote_addr` 設定 `X-Forwarded-For`，不再附加 Cloudflare IP。非可信來源無法藉此標頭覆寫連線 IP。網段來自 https://www.cloudflare.com/ips-v4/ 與 https://www.cloudflare.com/ips-v6/，應定期比對更新；不新增自動更新程序。
+
+POP GetHLS 的 API 經代理取得 token，後續 `hlsurl` 由同一用戶端直接連電台；不要在前端為這個串流的播放清單與音訊片段加上 proxy 前綴。本機驗證 API 回傳單一用戶 IP，接著直接向電台讀取 HLS 播放清單回應 200；本次未下載音訊片段，仍需瀏覽器確認 CORS、HTTPS／mixed content 與實際播放支援。若 API 與串流使用不同網路出口（例如 VPN 或 IPv4/IPv6 切換），token 仍可能失效。
+
+本次只修改獨立 proxy 站台並 `nginx -t` 後 reload，沒有修改播放器或重啟 PM2。修改前代理設定備份為 `/home/hsinhan/deploy-backups/cors-proxy/nginx.before-realip`。cors-anywhere 本身仍有代理任意網址的能力，本次未加入禁止轉送音訊的功能。
