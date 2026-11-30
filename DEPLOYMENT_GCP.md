@@ -247,3 +247,7 @@ pm2 save
 - [Cloudflare Origin CA 建立與更新](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/)
 - [Cloudflare Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/)
 - [Cloudflare 521](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-521/)
+
+## IP 綁定的串流 token
+
+`server.js` 會從上游請求移除 `X-Forwarded-For`。POP GetHLS 會依來源 IP 產生 token；API 與 HLS 必須都經同一個代理出口，避免 API 用瀏覽器／Cloudflare IP 產生 token，而 HLS 實際由 GCP 存取時被拒絕。前端的 master playlist、子播放清單、音訊片段也都需經代理；不要只代理 API。API 的 JSON code 500 曾伴隨有效 HLS 回應，應以實際播放清單與片段測試判斷。

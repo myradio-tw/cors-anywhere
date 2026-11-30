@@ -28,6 +28,8 @@ cors_proxy.createServer({
   removeHeaders: [
     'cookie',
     'cookie2',
+    // Keep IP-bound stream tokens tied to this proxy's outbound IP.
+    'x-forwarded-for',
     // Strip Heroku-specific headers
     'x-request-start',
     'x-request-id',
