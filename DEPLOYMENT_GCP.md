@@ -28,7 +28,7 @@ http://player.myradio.com.tw
 
 - `HOST=127.0.0.1`
 - `PORT=8081`
-- `CORSANYWHERE_WHITELIST=https://myradio-web-staging.bmhiamso1.workers.dev,https://staging.myradio.com.tw`
+- `CORSANYWHERE_WHITELIST=https://myradio-web-staging.bmhiamso1.workers.dev,https://staging.myradio.com.tw,https://myradio.com.tw`
 - 單一 fork 程序、停用 watch、記憶體達 150 MB 時由 PM2 重啟（並非硬性記憶體上限）
 
 白名單值是 Origin，不能加結尾 `/`。來源白名單不能作為身分驗證；非瀏覽器用戶端可以偽造 Origin。目前未另外加入目標主機限制或限流。
