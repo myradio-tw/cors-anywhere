@@ -31,7 +31,7 @@ http://player.myradio.com.tw
 - `CORSANYWHERE_WHITELIST=https://myradio-web-staging.bmhiamso1.workers.dev,https://staging.myradio.com.tw,https://myradio.com.tw`
 - 單一 fork 程序、停用 watch、記憶體達 150 MB 時由 PM2 重啟（並非硬性記憶體上限）
 
-白名單值是 Origin，不能加結尾 `/`。來源白名單不能作為身分驗證；非瀏覽器用戶端可以偽造 Origin。目前未另外加入目標主機限制或限流。
+白名單值是 Origin，不能加結尾 `/`。來源白名單不能作為身分驗證；非瀏覽器用戶端可以偽造 Origin。正式入口已加入目標端點限制與全域同時請求上限；尚未加入每位用戶的請求頻率限制。
 
 ```bash
 cd /home/hsinhan/cors-proxy
@@ -79,12 +79,12 @@ pm2 start ecosystem.config.js
 ```bash
 curl -i --max-time 20 \
   -H 'Origin: https://myradio-web-staging.bmhiamso1.workers.dev' \
-  http://127.0.0.1:8081/https://example.com/
+  http://127.0.0.1:8081/https://www.e-classical.com.tw/index.html
 curl -i --max-time 20 -H 'Origin: https://unauthorized.example' \
-  http://127.0.0.1:8081/https://example.com/
+  http://127.0.0.1:8081/https://www.e-classical.com.tw/index.html
 ```
 
-預期為 200 與 403。允許請求回傳 `Access-Control-Allow-Origin: *` 是此專案的行為，是否允許請求仍由白名單檢查。
+預期為 200 與 403。受限制入口僅對允許來源回傳該 Origin 的 `Access-Control-Allow-Origin`；OPTIONS 也必須通過來源、目標與方法檢查。
 
 ## Cloudflare DNS 與 HTTPS
 
@@ -233,9 +233,9 @@ sudo nginx -t
 ss -lnt
 curl -i --max-time 20 \
   -H 'Origin: https://myradio-web-staging.bmhiamso1.workers.dev' \
-  https://proxy.myradio.com.tw/https://example.com/
+  https://proxy.myradio.com.tw/https://www.e-classical.com.tw/index.html
 curl -i --max-time 20 -H 'Origin: https://unauthorized.example' \
-  https://proxy.myradio.com.tw/https://example.com/
+  https://proxy.myradio.com.tw/https://www.e-classical.com.tw/index.html
 curl --max-time 10 -o /dev/null -w '%{http_code}\n' \
   http://player.myradio.com.tw/A0001
 ```
@@ -278,4 +278,53 @@ pm2 save
 
 POP GetHLS 的 API 經代理取得 token，後續 `hlsurl` 由同一用戶端直接連電台；不要在前端為這個串流的播放清單與音訊片段加上 proxy 前綴。本機驗證 API 回傳單一用戶 IP，接著直接向電台讀取 HLS 播放清單回應 200；本次未下載音訊片段，仍需瀏覽器確認 CORS、HTTPS／mixed content 與實際播放支援。若 API 與串流使用不同網路出口（例如 VPN 或 IPv4/IPv6 切換），token 仍可能失效。
 
-本次只修改獨立 proxy 站台並 `nginx -t` 後 reload，沒有修改播放器或重啟 PM2。修改前代理設定備份為 `/home/hsinhan/deploy-backups/cors-proxy/nginx.before-realip`。cors-anywhere 本身仍有代理任意網址的能力，本次未加入禁止轉送音訊的功能。
+本次只修改獨立 proxy 站台並 `nginx -t` 後 reload，沒有修改播放器或重啟 PM2。修改前代理設定備份為 `/home/hsinhan/deploy-backups/cors-proxy/nginx.before-realip`。以上為 2026-12-01 的歷史紀錄；2026-12-07 已在正式入口加入下述目標端點防護。
+
+## 2026-12-07：目標 API 白名單防護
+
+PM2 仍執行 `server.js`，但此入口改用 `lib/restricted-proxy.js`，不再以原本的通用轉發流程處理正式請求。原始 `lib/cors-anywhere.js` 作為上游函式庫保留，未修改；自行改用該函式庫啟動其他 server 不會自動取得這些限制。執行環境需 Node.js 20 以上；新入口只使用 Node 內建模組，沒有新增 npm 相依套件。
+
+`allowed-targets.json` 是目標白名單，依 `web/lib/dynamicParser.js` 的 13 個端點建立。需同時符合 URL 協定、主機、有效 port、完整路徑、GET／POST 方法及 query 規則；沒有網域萬用字元、路徑前綴或使用者提供的任意 URL 參數。固定 query 值必須相符，`radio_id` 限 1–10 位數字；POST body 保持原前端 JSON／表單格式，這次沒有逐一限制 body 欄位值。需要變更端點時，修改 JSON、執行測試、上傳並只重啟 `cors-proxy`。
+
+保留三個來源白名單及 Nginx 傳入的單一用戶 IP。代理不轉送 Cookie 或 Authorization；不回傳上游 Set-Cookie 或 Location，回應禁止快取。
+
+每次向上游連線前解析 IPv4，拒絕私有、loopback、link-local、metadata 及特殊用途位址，並將驗證過的 DNS 位址固定到該連線，避免檢查後重新解析到內網。暫不連線 IPv6 上游，無 IPv4 時會拒絕。每次轉址重新比對白名單、方法與解析 IP，最多 3 次；不符合則回應 403，不將 Location 交給瀏覽器。301／302 的 POST 與 303 依一般轉址規則變成 GET，若目標僅允許 POST 就拒絕，不自動放寬。
+
+限制值：
+
+- 請求 body 最大 64 KiB，超過回應 413。
+- 上游回應最大 2 MiB（完整暫存在記憶體，超過就中止，不持續轉送）。
+- 整個請求最多 20 秒，涵蓋讀取 body、DNS、所有轉址及回應。
+- 全域同時最多 32 個上游工作，超過回應 503；不是每 IP 的頻率限制。
+- 非白名單 URL，包括串流 CDN／m3u8／音訊片段，一律 403；不是只用副檔名阻擋。
+- `/` 首頁、缺少 Origin、白名單以外的方法與不允許的 OPTIONS 也回應 403，不能再用首頁 200 作健康檢查。
+
+只代理小型 API／解析用 HTML。HTML 也被允許，因為古典音樂、廣播等解析器會從網頁擷取播放網址。回傳的串流網址仍由前端直接連電台，不把 CDN 加入白名單。這些限制減少任意轉送風險，但攻擊者仍可偽造 Origin 並重複呼叫允許端點；尚不提供硬性每日流量額度。
+
+測試：
+
+```bash
+npm run test:security
+```
+
+涵蓋端點／方法、來源與預檢、URL 混淆、DNS 指向內網、連線固定、轉址逃逸／迴圈、POST body 相容、大小與逾時、全域同時請求限制。不存取外部上游；會在 loopback 啟動暫時測試 port。
+
+部署前在 GCP 18081 獨立測試，13 個端點中舊版成功的 10 個在新版也成功；KISS 與 Pulse 的上游原本回應 403，復興廣播原本有 TLS 網域不符，新版仍拒絕無效憑證（回應 502）。不為這些既有上游錯誤放寬白名單或 TLS 驗證。本次未下載音訊。後續仍需前端逐台驗證。
+
+例：允許 POST `http://pop.olis.com.tw:8080/pop_api/index.php/Basic/GetHLS`；GET 同一路徑、`https://example.com/`、`http://169.254.169.254/` 以及任何未列出的音訊目標均拒絕。原本測試用的 example.com 現在預期是 403。
+
+### 本次部署備份與回復
+
+2026-12-07 部署前版本備份：`/home/hsinhan/deploy-backups/cors-proxy/api-defense-20261207.wemcvss_`。包含原有啟動檔、package、文件與 manifest；只重啟 `cors-proxy`，沒有改 Nginx 或播放器，播放器 PID 仍是 785。28 項防護測試在本機與 GCP 均通過，公開 HTTPS 入口也確認 API 200、合法 OPTIONS 204、未允許目標與來源 403，API 仍取得單一用戶 IP。
+
+如確認必須回到部署前版本，可在 VM 執行（這會暫時取消目標端點防護，僅用於回復故障）：
+
+```bash
+cd /home/hsinhan/cors-proxy
+cp /home/hsinhan/deploy-backups/cors-proxy/api-defense-20261207.wemcvss_/server.js ./server.js
+cp /home/hsinhan/deploy-backups/cors-proxy/api-defense-20261207.wemcvss_/package.json ./package.json
+pm2 restart ecosystem.config.js --only cors-proxy --update-env
+pm2 save
+```
+
+新模組與白名單檔案可以留在目錄，舊版入口不會載入；回復後應盡快修正並重新套用防護。

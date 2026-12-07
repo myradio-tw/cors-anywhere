@@ -25,7 +25,8 @@
     "test/",
     "Procfile",
     "demo.html",
-    "server.js"
+    "server.js",
+    "allowed-targets.json"
   ],
   "dependencies": {
     "http-proxy": "1.11.1",
@@ -43,9 +44,10 @@
   "scripts": {
     "lint": "eslint .",
     "test": "mocha ./test/test*.js --reporter spec",
-    "test-coverage": "istanbul cover ./node_modules/.bin/_mocha -- test/test.js test/test-ratelimit.js --reporter spec"
+    "test-coverage": "istanbul cover ./node_modules/.bin/_mocha -- test/test.js test/test-ratelimit.js --reporter spec",
+    "test:security": "node --test test/restricted-proxy.test.js"
   },
   "engines": {
-    "node": ">=0.10.0"
+    "node": ">=20"
   }
 }

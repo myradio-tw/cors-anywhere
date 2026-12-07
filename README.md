@@ -1,3 +1,5 @@
+> myRadio 部署注意：本 fork 的 `server.js` 是受限制的 API 代理，只允許 `allowed-targets.json` 的端點與指定 Origin，不再提供任意網址轉發。需 Node.js 20+。詳見 [GCP 部署與維護](./DEPLOYMENT_GCP.md)；以下保留上游通用函式庫的原始說明。
+
 [![Build Status](https://travis-ci.com/Rob--W/cors-anywhere.svg?branch=master)](https://travis-ci.com/Rob--W/cors-anywhere)
 [![Coverage Status](https://coveralls.io/repos/github/Rob--W/cors-anywhere/badge.svg?branch=master)](https://coveralls.io/github/Rob--W/cors-anywhere?branch=master)
 

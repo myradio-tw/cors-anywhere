@@ -1,0 +1,15 @@
+[
+  {"url":"https://www.kiss.com.tw/radio_hq.php","method":"GET","query":{"Olis":"Android","radio_id":null}},
+  {"url":"https://www.e-classical.com.tw/index.html","method":"GET","query":{}},
+  {"url":"http://pop.olis.com.tw:8080/pop_api/index.php/Basic/GetHLS","method":"POST","query":{}},
+  {"url":"https://www.hitoradio.com/newweb/hichannel.php","method":"POST","query":{}},
+  {"url":"http://best.olis.com.tw:8080/best_api/index.php/Basic/GetHLS","method":"POST","query":{}},
+  {"url":"https://api.ipify.org/","method":"GET","query":{"format":"jsonp","callback":"getIP"}},
+  {"url":"https://audio.voh.com.tw/API/ugC_ProgramHandle.ashx","method":"POST","query":{}},
+  {"url":"https://audio.voh.com.tw/KwongWah/m3u8.aspx","method":"GET","query":{}},
+  {"url":"https://greenpeace.bcom.tw/playVideo.php","method":"GET","query":{}},
+  {"url":"https://fhbs.raiseup-demo.com/listening","method":"GET","query":{}},
+  {"url":"http://www.pulse899.com/","method":"GET","query":{"module":"online_listen"}},
+  {"url":"https://ipget2.apple-line.com/alinePlayer.php","method":"GET","query":{}},
+  {"url":"https://ipget2.apple-line.com/youngPlayer.php","method":"GET","query":{}}
+]
