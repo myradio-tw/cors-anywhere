@@ -28,7 +28,7 @@ http://player.myradio.com.tw
 
 - `HOST=127.0.0.1`
 - `PORT=8081`
-- `CORSANYWHERE_WHITELIST=https://myradio-web-staging.bmhiamso1.workers.dev,https://staging.myradio.com.tw,https://myradio.com.tw`
+- `CORSANYWHERE_WHITELIST=https://myradio-web-staging.bmhiamso1.workers.dev,https://staging.myradio.com.tw,https://myradio.com.tw,https://www.myradio.com.tw`
 - 單一 fork 程序、停用 watch、記憶體達 150 MB 時由 PM2 重啟（並非硬性記憶體上限）
 
 白名單值是 Origin，不能加結尾 `/`。來源白名單不能作為身分驗證；非瀏覽器用戶端可以偽造 Origin。正式入口已加入目標端點限制與全域同時請求上限；尚未加入每位用戶的請求頻率限制。
@@ -366,3 +366,7 @@ pm2 save
 ```
 
 確認 `pm2 describe cors-proxy` 顯示原版本，並重新驗證 API、防護及播放器。Node 20 已結束支援，回復只作短期故障處理。這次切換已驗證實際程序的 `/proc/<pid>/exe` 指向獨立 Node 26，不能只看 shell 的 `node -v`；shell 使用的 `/usr/bin/node` 仍會顯示 20.20.0。
+
+### 正式站 www Origin
+
+2026-12-07 確認正式頁面使用 `https://www.myradio.com.tw`。CORS Origin 會區分 www 與非 www，因此將此精確來源加入 PM2 的 CORSANYWHERE_WHITELIST，保留既有三個來源。未使用萬用字元、未放寬目標 API／方法／DNS 防護；POP JSON POST 的 OPTIONS 預檢也需使用這個相同 Origin。
