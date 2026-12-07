@@ -328,3 +328,41 @@ pm2 save
 ```
 
 新模組與白名單檔案可以留在目錄，舊版入口不會載入；回復後應盡快修正並重新套用防護。
+
+## 2026-12-07：cors-proxy 獨立使用 Node 26.14.0 LTS
+
+Node 官方執行檔安裝在 `/home/hsinhan/.local/node-runtimes/node-v26.14.0-linux-x64`，下載後使用同一官方版本的 `SHASUMS256.txt` 校驗 SHA-256。沒有覆寫 `/usr/bin/node`，也沒有安裝 NVM。`.nvmrc` 僅提供開發時的版本提示，不代表主機已安裝 NVM。
+
+Ubuntu 20.04 原本缺少 `libatomic.so.1`。使用 `apt-get download libatomic1` 從既有 Ubuntu 套件庫取得 `10.5.0-1ubuntu1~20.04` 套件，再以 `dpkg-deb -x` 解壓到新版 Node 的 `support-libs`。沒有執行 apt install 或升級系統套件。
+
+PM2 的 `ecosystem.config.js` 只針對 cors-proxy 指定：
+
+```js
+interpreter: '/home/hsinhan/.local/node-runtimes/node-v26.14.0-linux-x64/bin/node',
+// env 內：
+LD_LIBRARY_PATH: '/home/hsinhan/.local/node-runtimes/node-v26.14.0-linux-x64/support-libs/usr/lib/x86_64-linux-gnu',
+```
+
+不要直接執行裸的新版 node 路徑而漏掉執行庫環境。手動測試：
+
+```bash
+cd /home/hsinhan/cors-proxy
+env LD_LIBRARY_PATH=/home/hsinhan/.local/node-runtimes/node-v26.14.0-linux-x64/support-libs/usr/lib/x86_64-linux-gnu \
+  /home/hsinhan/.local/node-runtimes/node-v26.14.0-linux-x64/bin/node --test test/restricted-proxy.test.js
+```
+
+已在 Node 26 通過 28 項測試，並在 loopback 暫時埠比較 13 個 API：原本成功的 10 個維持成功，另外 3 個既有上游錯誤未改變。切換時只重啟 cors-proxy，並 `pm2 save`。播放器、PM2 daemon 與 logrotate 仍使用原本 Node 20；這次升級不會解決它們的舊版 Node 維護問題。
+
+後續維護需自行更新這套獨立執行檔；不會自動追蹤新版本。更新前校驗下載、測試、修改 interpreter 與對應執行庫路徑，再只重啟 cors-proxy，確認後 `pm2 save`。不要直接刪除目前 interpreter 指向的版本目錄，否則主機重開後服務會無法啟動。
+
+### Node 版本回復
+
+切換前 PM2 設定備份在 `/home/hsinhan/deploy-backups/cors-proxy/node26-20261207.61gkg1qs/ecosystem.config.js`。若必須暫時回到系統 Node，在目前設定將 `interpreter` 明確改成 `/usr/bin/node`，並將 `env.LD_LIBRARY_PATH` 改為空字串 `''`（不可只刪除，避免 PM2 保留舊環境值），然後：
+
+```bash
+cd /home/hsinhan/cors-proxy
+pm2 restart ecosystem.config.js --only cors-proxy --update-env
+pm2 save
+```
+
+確認 `pm2 describe cors-proxy` 顯示原版本，並重新驗證 API、防護及播放器。Node 20 已結束支援，回復只作短期故障處理。這次切換已驗證實際程序的 `/proc/<pid>/exe` 指向獨立 Node 26，不能只看 shell 的 `node -v`；shell 使用的 `/usr/bin/node` 仍會顯示 20.20.0。
